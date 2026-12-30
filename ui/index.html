@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Test Circuit Monitor</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f7f9;
+      --panel: #ffffff;
+      --text: #17202a;
+      --muted: #667085;
+      --line: #d7dde5;
+      --accent: #0f766e;
+      --accent-dark: #115e59;
+      --danger: #b42318;
+      --shadow: 0 14px 38px rgba(22, 30, 46, 0.10);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      overflow-x: hidden;
+    }
+
+    button, input {
+      font: inherit;
+    }
+
+    .app {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 28px;
+      line-height: 1.2;
+    }
+
+    .status {
+      color: var(--muted);
+      font-size: 14px;
+      margin-top: 6px;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    button {
+      width: 100%;
+      min-width: 0;
+      min-height: 40px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      color: var(--text);
+      padding: 0 14px;
+      cursor: pointer;
+    }
+
+    .toolbar button {
+      width: auto;
+    }
+
+    button.primary {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #fff;
+    }
+
+    button.primary:hover {
+      background: var(--accent-dark);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .metric, .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      min-width: 0;
+    }
+
+    .metric {
+      padding: 16px;
+      min-height: 116px;
+    }
+
+    .label {
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+
+    .value {
+      font-size: 30px;
+      line-height: 1;
+      font-weight: 760;
+    }
+
+    .unit {
+      color: var(--muted);
+      font-size: 14px;
+      margin-left: 4px;
+    }
+
+    .main {
+      display: flex;
+      gap: 12px;
+      margin-top: 12px;
+      align-items: stretch;
+    }
+
+    .main > * {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .main > .panel:first-child {
+      flex: 1 1 auto;
+    }
+
+    .main > .controls {
+      flex: 0 0 380px;
+      width: 380px;
+      max-width: 380px;
+      overflow: hidden;
+    }
+
+    .controls > * {
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+    }
+
+    .panel {
+      padding: 16px;
+    }
+
+    .panel h2 {
+      margin: 0 0 12px;
+      font-size: 16px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 340px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fbfcfd;
+    }
+
+    .controls {
+      display: grid;
+      gap: 14px;
+    }
+
+    .switches {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .range-row {
+      display: grid;
+      grid-template-columns: 1fr 54px;
+      gap: 10px;
+      align-items: center;
+      min-width: 0;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      min-width: 0;
+      accent-color: var(--accent);
+    }
+
+    .log {
+      height: 180px;
+      overflow: auto;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #101828;
+      color: #e4e7ec;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.35;
+      white-space: pre;
+      max-width: 100%;
+    }
+
+    .debug {
+      display: grid;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .debug strong {
+      color: var(--text);
+      font-weight: 650;
+    }
+
+    .last-line {
+      min-height: 38px;
+      overflow: auto;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fbfcfd;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: var(--text);
+      white-space: nowrap;
+      max-width: 100%;
+    }
+
+    .danger {
+      color: var(--danger);
+    }
+
+    @media (max-width: 860px) {
+      header, .main {
+        display: grid;
+        grid-template-columns: 1fr;
+      }
+
+      .main > .controls {
+        flex-basis: auto;
+        width: auto;
+        max-width: 100%;
+      }
+
+      .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .toolbar {
+        justify-content: start;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .app {
+        width: min(100% - 20px, 1180px);
+        padding: 16px 0;
+      }
+
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      h1 {
+        font-size: 23px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div>
+        <h1>Test Circuit Monitor</h1>
+        <div id="status" class="status">Arduino Uno 연결 대기 중</div>
+      </div>
+      <div class="toolbar">
+        <button id="connect" class="primary">연결</button>
+        <button id="disconnect">해제</button>
+      </div>
+    </header>
+
+    <section class="grid" aria-label="telemetry">
+      <div class="metric">
+        <div class="label">Q1 PWM</div>
+        <div><span id="q1PwmValue" class="value">0</span><span class="unit">/255</span></div>
+      </div>
+      <div class="metric">
+        <div class="label">Q2 Motor PWM</div>
+        <div><span id="q2PwmValue" class="value">0</span><span class="unit">/255</span></div>
+      </div>
+      <div class="metric">
+        <div class="label">Motor Voltage (INA)</div>
+        <div><span id="motorV" class="value">--</span><span class="unit">V</span></div>
+      </div>
+      <div class="metric">
+        <div class="label">INA Bus</div>
+        <div><span id="busV" class="value">--</span><span class="unit">V</span></div>
+      </div>
+      <div class="metric">
+        <div class="label">Shunt</div>
+        <div><span id="shuntMv" class="value">--</span><span class="unit">mV</span></div>
+      </div>
+      <div class="metric">
+        <div class="label">Current</div>
+        <div><span id="currentA" class="value">--</span><span class="unit">A</span></div>
+      </div>
+      <div class="metric">
+        <div class="label">Power</div>
+        <div><span id="powerW" class="value">--</span><span class="unit">W</span></div>
+      </div>
+      <div class="metric">
+        <div class="label">INA226</div>
+        <div><span id="inaStatus" class="value">--</span></div>
+      </div>
+      <div class="metric">
+        <div class="label">I2C Address</div>
+        <div><span id="i2cAddress" class="value">--</span></div>
+      </div>
+    </section>
+
+    <section class="main">
+      <div class="panel">
+        <h2>Motor 전압 그래프 (INA226)</h2>
+        <canvas id="chart" width="900" height="340"></canvas>
+      </div>
+
+      <div class="panel controls">
+        <div>
+          <h2>Q1 LED MOSFET</h2>
+          <div class="switches">
+            <button id="q1On" class="primary">ON</button>
+            <button id="q1Off">OFF</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="label">PWM</div>
+          <div class="range-row">
+            <input id="pwm" type="range" min="0" max="255" value="0">
+            <span id="pwmLabel">0</span>
+          </div>
+        </div>
+
+        <div>
+          <h2>Q2 Motor MOSFET</h2>
+          <div class="switches">
+            <button id="q2On" class="primary">ON</button>
+            <button id="q2Off">OFF</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="label">Motor PWM</div>
+          <div class="range-row">
+            <input id="motorPwm" type="range" min="0" max="255" value="0">
+            <span id="motorPwmLabel">0</span>
+          </div>
+        </div>
+
+        <div>
+          <div class="switches">
+            <button id="testAll" class="primary">순차 테스트</button>
+            <button id="allOff">전체 OFF</button>
+          </div>
+        </div>
+
+        <div>
+          <h2>동시 제어</h2>
+          <div class="switches">
+            <button id="bothOn" class="primary">LED+Motor ON</button>
+            <button id="bothOff">LED+Motor OFF</button>
+          </div>
+        </div>
+
+        <div>
+          <button id="readNow">상태 다시 읽기</button>
+        </div>
+
+        <div class="debug">
+          <div>RX <strong id="rxCount">0</strong> / JSON <strong id="jsonCount">0</strong></div>
+          <div class="last-line" id="lastLine">수신 대기 중</div>
+        </div>
+
+        <div>
+          <h2>Serial Log</h2>
+          <div id="log" class="log"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const connectButton = document.querySelector("#connect");
+    const disconnectButton = document.querySelector("#disconnect");
+    const statusEl = document.querySelector("#status");
+    const logEl = document.querySelector("#log");
+    const q1PwmValueEl = document.querySelector("#q1PwmValue");
+    const q2PwmValueEl = document.querySelector("#q2PwmValue");
+    const motorVEl = document.querySelector("#motorV");
+    const busVEl = document.querySelector("#busV");
+    const shuntMvEl = document.querySelector("#shuntMv");
+    const currentAEl = document.querySelector("#currentA");
+    const powerWEl = document.querySelector("#powerW");
+    const inaStatusEl = document.querySelector("#inaStatus");
+    const i2cAddressEl = document.querySelector("#i2cAddress");
+    const pwmInput = document.querySelector("#pwm");
+    const pwmLabel = document.querySelector("#pwmLabel");
+    const motorPwmInput = document.querySelector("#motorPwm");
+    const motorPwmLabel = document.querySelector("#motorPwmLabel");
+    const rxCountEl = document.querySelector("#rxCount");
+    const jsonCountEl = document.querySelector("#jsonCount");
+    const lastLineEl = document.querySelector("#lastLine");
+    const chart = document.querySelector("#chart");
+    const ctx = chart.getContext("2d");
+
+    let port;
+    let reader;
+    let textDecoder;
+    let readableStreamClosed;
+    let readBuffer = "";
+    let readTimer;
+    let rxCount = 0;
+    let jsonCount = 0;
+    const logLines = [];
+    const maxLogLines = 80;
+    const samples = [];
+    const maxSamples = 120;
+
+    function setStatus(message, danger = false) {
+      statusEl.textContent = message;
+      statusEl.classList.toggle("danger", danger);
+    }
+
+    function appendLog(line) {
+      logLines.push(line);
+      if (logLines.length > maxLogLines) logLines.shift();
+      logEl.textContent = logLines.join("\n");
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function updateMetrics(data) {
+      const q1Pwm = typeof data.q1_pwm === "number" ? data.q1_pwm : data.pwm;
+      if (typeof q1Pwm === "number") {
+        q1PwmValueEl.textContent = q1Pwm;
+        pwmLabel.textContent = q1Pwm;
+        pwmInput.value = q1Pwm;
+      }
+
+      if (typeof data.q2_pwm === "number") {
+        q2PwmValueEl.textContent = data.q2_pwm;
+        motorPwmLabel.textContent = data.q2_pwm;
+        motorPwmInput.value = data.q2_pwm;
+      }
+
+      if (typeof data.bus_v === "number") {
+        busVEl.textContent = data.bus_v.toFixed(2);
+        motorVEl.textContent = data.bus_v.toFixed(2);
+      }
+      if (typeof data.shunt_mv === "number") shuntMvEl.textContent = data.shunt_mv.toFixed(3);
+      if (typeof data.current_a === "number") currentAEl.textContent = data.current_a.toFixed(3);
+      if (typeof data.power_w === "number") powerWEl.textContent = data.power_w.toFixed(2);
+      if (typeof data.ina_ok === "number") {
+        inaStatusEl.textContent = data.ina_ok ? "OK" : "NO";
+        inaStatusEl.classList.toggle("danger", !data.ina_ok);
+      }
+      if (typeof data.i2c_found_addr === "number") {
+        i2cAddressEl.textContent = data.i2c_found_addr ? `0x${data.i2c_found_addr.toString(16).toUpperCase()}` : "--";
+        i2cAddressEl.classList.toggle("danger", data.i2c_found_addr === 0);
+      }
+
+      if (typeof data.bus_v === "number") {
+        samples.push(data.bus_v);
+        if (samples.length > maxSamples) samples.shift();
+        drawChart();
+      }
+    }
+
+    function drawChart() {
+      const width = chart.width;
+      const height = chart.height;
+      ctx.clearRect(0, 0, width, height);
+
+      ctx.strokeStyle = "#d7dde5";
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i += 1) {
+        const y = 24 + i * ((height - 48) / 4);
+        ctx.beginPath();
+        ctx.moveTo(36, y);
+        ctx.lineTo(width - 16, y);
+        ctx.stroke();
+      }
+
+      if (samples.length < 2) return;
+
+      const max = Math.max(1, Math.ceil(Math.max(...samples) + 1));
+      const min = Math.max(0, Math.floor(Math.min(...samples) - 1));
+      const plotW = width - 52;
+      const plotH = height - 48;
+
+      ctx.strokeStyle = "#0f766e";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      samples.forEach((value, index) => {
+        const x = 36 + (index / (maxSamples - 1)) * plotW;
+        const y = 24 + (1 - ((value - min) / Math.max(1, max - min))) * plotH;
+        if (index === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      ctx.fillStyle = "#667085";
+      ctx.font = "12px ui-monospace, monospace";
+      ctx.fillText(`${max}V`, 6, 32);
+      ctx.fillText(`${min}V`, 6, height - 18);
+    }
+
+    async function sendCommand(command) {
+      if (!port?.writable) {
+        appendLog("! serial port is not writable");
+        return;
+      }
+
+      const encoded = new TextEncoder().encode(command + "\n");
+      const writer = port.writable.getWriter();
+      try {
+        await writer.write(encoded);
+        appendLog("> " + command);
+      } finally {
+        writer.releaseLock();
+      }
+    }
+
+    async function readLoop() {
+      try {
+        textDecoder = new TextDecoderStream();
+        readableStreamClosed = port.readable.pipeTo(textDecoder.writable);
+        reader = textDecoder.readable.getReader();
+        setStatus("Arduino Uno 연결됨 - 수신 대기 중");
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          readBuffer += value;
+          const lines = readBuffer.split(/\r?\n/);
+          readBuffer = lines.pop() ?? "";
+
+          for (const line of lines) {
+            handleIncomingLine(line);
+          }
+        }
+      } catch (error) {
+        setStatus(`수신 오류: ${error.message}`, true);
+        appendLog(`! read error: ${error.message}`);
+      }
+    }
+
+    function handleIncomingLine(line) {
+      if (!line.trim()) return;
+      rxCount += 1;
+      rxCountEl.textContent = rxCount;
+      lastLineEl.textContent = line;
+      appendLog(line);
+
+      try {
+        updateMetrics(JSON.parse(line));
+        jsonCount += 1;
+        jsonCountEl.textContent = jsonCount;
+        setStatus("Arduino Uno 연결됨 - 데이터 수신 중");
+      } catch (error) {
+        appendLog(`! JSON parse error: ${error.message}`);
+        setStatus("데이터는 들어오지만 JSON 형식이 아닙니다", true);
+      }
+    }
+
+    function startReadPolling() {
+      clearInterval(readTimer);
+      readTimer = undefined;
+    }
+
+    async function closePort() {
+      clearInterval(readTimer);
+      readTimer = undefined;
+
+      if (reader) {
+        await reader.cancel();
+        await readableStreamClosed?.catch(() => {});
+        reader = undefined;
+      }
+
+      if (port) {
+        await port.close();
+        port = undefined;
+      }
+    }
+
+    async function flushStartupLines() {
+      for (let i = 0; i < 3; i += 1) {
+        await sendCommand("READ");
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+    }
+
+    async function connectSerial() {
+      if (!("serial" in navigator)) {
+        setStatus("이 브라우저는 Web Serial을 지원하지 않습니다", true);
+        return;
+      }
+
+      try {
+        port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 115200 });
+        rxCount = 0;
+        jsonCount = 0;
+        rxCountEl.textContent = "0";
+        jsonCountEl.textContent = "0";
+        lastLineEl.textContent = "포트 연결됨, 아두이노 리셋 대기 중";
+        setStatus("Arduino Uno 연결됨 - 부팅 대기 중");
+
+        readLoop();
+        setTimeout(() => {
+          sendCommand("READ").catch((error) => {
+            appendLog(`! startup READ error: ${error.message}`);
+          });
+        }, 1800);
+      } catch (error) {
+        setStatus(error.message, true);
+      }
+    }
+
+    connectButton.addEventListener("click", connectSerial);
+
+    disconnectButton.addEventListener("click", async () => {
+      try {
+        await closePort();
+        setStatus("연결 해제됨");
+      } catch (error) {
+        setStatus(error.message, true);
+      }
+    });
+
+    document.querySelector("#q1On").addEventListener("click", () => sendCommand("ON"));
+    document.querySelector("#q1Off").addEventListener("click", () => sendCommand("OFF"));
+    document.querySelector("#q2On").addEventListener("click", () => sendCommand("MOTOR ON"));
+    document.querySelector("#q2Off").addEventListener("click", () => sendCommand("MOTOR OFF"));
+    document.querySelector("#allOff").addEventListener("click", () => sendCommand("ALL OFF"));
+    document.querySelector("#bothOn").addEventListener("click", () => sendCommand("BOTH ON"));
+    document.querySelector("#bothOff").addEventListener("click", () => sendCommand("BOTH OFF"));
+    document.querySelector("#testAll").addEventListener("click", () => sendCommand("TEST"));
+    document.querySelector("#readNow").addEventListener("click", () => sendCommand("READ"));
+    pwmInput.addEventListener("input", () => {
+      pwmLabel.textContent = pwmInput.value;
+    });
+    pwmInput.addEventListener("change", () => sendCommand(`PWM ${pwmInput.value}`));
+    motorPwmInput.addEventListener("input", () => {
+      motorPwmLabel.textContent = motorPwmInput.value;
+    });
+    motorPwmInput.addEventListener("change", () => sendCommand(`MOTOR PWM ${motorPwmInput.value}`));
+
+    drawChart();
+</script>
+</body>
+</html>
